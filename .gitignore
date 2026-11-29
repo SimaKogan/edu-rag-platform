@@ -7,3 +7,4 @@ node_modules/
 audit-service/target/
 audit-service/data/
 .DS_Store
+.DS_Store
