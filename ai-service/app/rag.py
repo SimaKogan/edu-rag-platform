@@ -2,10 +2,10 @@ import re
 from . import config
 from .llm import REFUSAL
 
-SYSTEM = ("Ты помощник учителя в Израиле (хинух ригиль и хинух мюхад). Отвечай ТОЛЬКО по "
-          "переданным ИСТОЧНИКАМ и после каждого утверждения ставь ссылку [n]. Если данных "
-          f"недостаточно — ответь ровно: «{REFUSAL}». Не выдумывай диагнозы, баллы и факты. "
-          "Документ — черновик для проверки учителем.")
+SYSTEM = ("You are an assistant for teachers in Israel (mainstream and special education). "
+          "Answer ONLY from the provided SOURCES and put a citation [n] after every claim. "
+          f"If the data is insufficient, reply exactly: \"{REFUSAL}\". "
+          "Never invent diagnoses, scores or facts. The output is a draft for teacher review.")
 
 
 def chunk(text, size=600, overlap=100):
@@ -41,9 +41,9 @@ class RAG:
         if not hits:
             return {"answer": REFUSAL, "sources": [], "grounded": True}
         ctx = "\n".join(f"[{i}] {m['text']}" for i, (_, m) in enumerate(hits, 1))
-        ans = self.llm.generate(SYSTEM, f"ИСТОЧНИКИ:\n{ctx}\n\nЗАДАЧА:\n{question}")
+        ans = self.llm.generate(SYSTEM, f"SOURCES:\n{ctx}\n\nTASK:\n{question}")
         cited = {int(x) for x in re.findall(r"\[(\d+)\]", ans)}
-        # Guardrail: каждое утверждение должно ссылаться на реально существующий источник
+        # Guardrail: every claim must cite a source that actually exists
         grounded = ans.strip() == REFUSAL or (bool(cited) and cited <= set(range(1, len(hits) + 1)))
         return {"answer": ans, "grounded": grounded,
                 "sources": [{"id": i, "source": m["source"], "score": round(s, 3)}

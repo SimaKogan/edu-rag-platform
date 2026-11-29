@@ -1,4 +1,4 @@
-"""События в Kafka (опционально). Только псевдонимы, без персональных данных."""
+"""Kafka events (optional). Pseudonyms only, no personal data."""
 import json, logging, uuid
 from datetime import datetime, timezone
 from . import config
@@ -18,8 +18,8 @@ async def publish(topic, payload):
             from aiokafka import AIOKafkaProducer
             _producer = AIOKafkaProducer(bootstrap_servers=config.KAFKA)
             await _producer.start()
-        # ключ = student_ref: события одного ученика идут в одну партицию, порядок сохраняется
+        # key = student_ref: events of one student share a partition, so their order is preserved
         await _producer.send_and_wait(topic, json.dumps(payload).encode(),
                                       key=payload["student_ref"].encode())
-    except Exception as e:  # события не должны ронять основной запрос
+    except Exception as e:  # events must never break the main request
         log.warning("kafka publish failed: %s", e)

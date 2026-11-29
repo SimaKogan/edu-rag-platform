@@ -1,5 +1,5 @@
-"""Векторное хранилище с косинусным поиском. Интерфейс add/search/save
-легко заменить на Vertex AI Vector Search или pgvector."""
+"""Vector store with cosine search. The add/search/save interface can be swapped
+for Vertex AI Vector Search or pgvector."""
 import json, os
 import numpy as np
 

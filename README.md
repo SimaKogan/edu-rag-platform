@@ -1,53 +1,66 @@
-# EduRAG: AI-помощник учителя (хинух ригиль / хинух мюхад)
+# EduRAG: AI assistant for teachers (mainstream & special education)
 
-Production-подход к GenAI: **RAG на Vertex AI (Gemini + embeddings)**, FastAPI, guardrails,
-eval-тесты для недетерминированного поведения, события в Kafka.
+Production-style GenAI backend: **RAG on Vertex AI (Gemini + embeddings)**, FastAPI, groundedness
+guardrails, eval-style tests for non-deterministic behavior, and a Kafka-based audit pipeline
+with a Spring Boot consumer.
 
-    Клиент ─► FastAPI ─► RAG (chunk → embed → vector search) ─► Gemini (Vertex AI)
-                 │                      │                          │
-              Kafka events        scope-фильтр (global / ученик)   guardrail: ссылки [n] только на реальные источники
+```
+Client ─► FastAPI ─► RAG (chunk → embed → vector search) ─► Gemini (Vertex AI)
+             │                    │                              │
+             │            scope filter (global / student)        guardrail: citations [n] must point to real sources
+             └─► Kafka "document.generated" ─► Spring Boot audit-service ─► DB ─► /api/audit/stats
+                                                   └─ retries ─► document.generated.DLT
+```
 
-## Ключевые решения
-- **Приватность:** в LLM и в события уходит только псевдоним `stu_xxx`, без ת״ז и ФИО (проверяется тестом).
-- **Groundedness:** ответ без валидных ссылок на источники помечается `grounded=false`; без данных — отказ.
-- **Офлайн-режим:** без `GCP_PROJECT` работает детерминированный FakeLLM, CI не требует облака.
-- **Сменное хранилище:** `VectorStore` (add/search) заменяется на Vertex AI Vector Search или pgvector.
+## Key design decisions
+- **Privacy:** only a pseudonym (`stu_xxxxxxxxxx`) reaches the LLM, Kafka and the audit DB. No names or national IDs (covered by a test).
+- **Groundedness:** an answer without valid source citations is flagged `grounded=false`; with no relevant data the model refuses.
+- **Offline mode:** without `GCP_PROJECT` a deterministic FakeLLM is used, so CI needs no cloud access.
+- **Pluggable vector store:** `VectorStore` (add/search) can be replaced by Vertex AI Vector Search or pgvector.
+- **Idempotent consumer:** unique `event_id` makes at-least-once delivery safe.
+- **Failure handling:** 3 retries, then `document.generated.DLT`; malformed events skip retries.
+- **Production quality signal:** `GET /api/audit/stats` exposes the share of grounded answers.
 
-## Запуск
-    cd ai-service
-    python -m venv .venv && source .venv/bin/activate
-    pip install -r requirements.txt
-    pytest                                   # офлайн-тесты и evals
-    uvicorn app.main:app --reload            # http://localhost:8000/docs
+## Run everything
+```bash
+cp .env.example .env
+docker compose up --build        # Kafka + ai-service (8000) + audit-service (8081)
+```
+```bash
+curl -X POST localhost:8000/students -H 'content-type: application/json' \
+  -d '{"id":"123456782","firstName":"Dana","lastName":"Levi","difficulties":"reading aloud"}'
+curl -X POST localhost:8000/ingest -H 'content-type: application/json' \
+  -d '{"source":"guide.md","text":"Reading accommodations: reading aloud, extra time."}'
+curl -X POST localhost:8000/generate -H 'content-type: application/json' \
+  -d '{"student_id":"123456782","kind":"iep","language":"English"}'
+curl localhost:8081/api/audit/stats
+curl localhost:8081/api/audit
+```
+Interactive API docs: http://localhost:8000/docs
 
-Vertex AI: `gcloud auth application-default login`, затем `GCP_PROJECT=ваш-проект uvicorn app.main:app`.
-Прогон evals на реальном Gemini: `LIVE=1 GCP_PROJECT=ваш-проект pytest`.
+## Tests
+```bash
+cd ai-service && pip install -r requirements.txt && pytest   # offline, 5 tests
+cd audit-service && mvn test                                  # 3 unit tests
+```
 
-## Пример
-    curl -X POST localhost:8000/ingest -H 'content-type: application/json' \
-      -d '{"source":"guide.md","text":"Адаптации по чтению: увеличенный шрифт, чтение вслух."}'
-    curl -X POST localhost:8000/students -H 'content-type: application/json' \
-      -d '{"id":"123456782","firstName":"Дана","lastName":"Леви","difficulties":"чтение вслух"}'
-    curl -X POST localhost:8000/generate -H 'content-type: application/json' \
-      -d '{"student_id":"123456782","kind":"iep"}'
+## Vertex AI (real Gemini)
+```bash
+gcloud auth application-default login
+GCP_PROJECT=your-project uvicorn app.main:app --reload       # from ai-service/
+LIVE=1 GCP_PROJECT=your-project pytest                        # run the evals against real Gemini
+```
+Model names are configurable via `GEN_MODEL` and `EMBED_MODEL`. Pass `"language": "Hebrew"` to `/generate` for Hebrew output.
 
-## Audit-service (Spring Boot 3 + Kafka)
-`ai-service` публикует `document.generated` (ключ = `student_ref`) → `audit-service` потребляет и пишет аудит в БД.
-- **Идемпотентность:** уникальный `event_id`, дубликаты при at-least-once доставке пропускаются.
-- **Отказоустойчивость:** 3 повтора, затем `document.generated.DLT`; невалидные события сразу в DLT.
-- **Мониторинг качества AI:** `GET /api/audit/stats` возвращает долю grounded-ответов.
+## Verified behavior
+Checked manually with `docker compose up --build`:
 
-    docker compose up --build
-    curl -X POST localhost:8000/students -H 'content-type: application/json' \
-      -d '{"id":"123456782","firstName":"Дана","lastName":"Леви","difficulties":"чтение вслух"}'
-    curl -X POST localhost:8000/ingest -H 'content-type: application/json' \
-      -d '{"source":"guide.md","text":"Адаптации по чтению: чтение вслух, доп. время."}'
-    curl -X POST localhost:8000/generate -H 'content-type: application/json' \
-      -d '{"student_id":"123456782","kind":"iep"}'
-    curl localhost:8080/api/audit/stats
-    curl localhost:8080/api/audit
-
-Тесты Java: `cd audit-service && mvn test`.
+| Scenario | Result |
+|---|---|
+| `POST /generate` → Kafka event → `audit-service` | Row saved; `/api/audit/stats` → `{"total":1,"ungrounded":0,"groundedRate":1.0}` |
+| Same `event_id` published again | Duplicate skipped, `total` stays 1 |
+| Malformed event (no `event_id` / `student_ref`) | Sent to `document.generated.DLT` without retries |
+| Privacy | Events and audit rows contain only the pseudonym |
 
 ## Roadmap
-Next.js UI · Vertex AI Vector Search · загрузка PDF/DOCX · агент с tools
+Next.js UI · Vertex AI Vector Search · PDF/DOCX ingestion · agent with tools

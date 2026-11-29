@@ -1,9 +1,9 @@
-"""LLM-слой: Gemini на Vertex AI в проде, детерминированный FakeLLM офлайн и в тестах."""
+"""LLM layer: Gemini on Vertex AI in production, deterministic FakeLLM offline and in tests."""
 import hashlib, re
 import numpy as np
 from . import config
 
-REFUSAL = "Недостаточно данных в источниках."
+REFUSAL = "Insufficient data in the sources."
 
 
 def _norm(v):
@@ -23,7 +23,7 @@ class FakeLLM:
 
     def generate(self, system, prompt):
         m = re.search(r"\[(\d+)\] (.+)", prompt)
-        return f"Черновик по источникам: {m.group(2)[:160]} [{m.group(1)}]" if m else REFUSAL
+        return f"Draft based on sources: {m.group(2)[:160]} [{m.group(1)}]" if m else REFUSAL
 
 
 class GeminiLLM:

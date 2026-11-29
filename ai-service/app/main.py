@@ -11,12 +11,12 @@ from .vectorstore import VectorStore
 os.makedirs(config.DATA_DIR, exist_ok=True)
 DB = os.path.join(config.DATA_DIR, "students.json")
 rag = RAG(get_llm(), VectorStore(os.path.join(config.DATA_DIR, "index")))
-app = FastAPI(title="EduRAG: AI-помощник учителя", version="0.1.0")
+app = FastAPI(title="EduRAG: AI assistant for teachers", version="0.1.0")
 
 KINDS = {
-    "iep": "Составь индивидуальную программу (תוכנית חינוכית אישית): уровень, сильные стороны, измеримые цели, адаптации, оценивание.",
-    "curriculum": "Составь программу обучения по предметам с адаптациями под ученика.",
-    "report": "Составь отчёт о прогрессе для родителей и команды: достижения, трудности, рекомендации.",
+    "iep": "Write an individual education plan: current level, strengths, measurable goals, accommodations, assessment.",
+    "curriculum": "Write a curriculum by subject with accommodations adapted to the student.",
+    "report": "Write a progress report for parents and the team: achievements, difficulties, recommendations.",
 }
 
 
@@ -35,20 +35,21 @@ class Student(BaseModel):
 class IngestReq(BaseModel):
     source: str
     text: str
-    student_id: Optional[str] = None  # None = общая база знаний (методики, шаблоны)
+    student_id: Optional[str] = None  # None = shared knowledge base (guidelines, templates)
 
 
 class GenReq(BaseModel):
     student_id: str
     kind: Literal["iep", "curriculum", "report"] = "iep"
     extra: str = ""
+    language: str = "English"  # e.g. "Hebrew"
 
 
 def _load():
     return json.load(open(DB, encoding="utf8")) if os.path.exists(DB) else []
 
 
-def pseudo(student_id):  # в LLM и в события уходит только псевдоним
+def pseudo(student_id):  # only the pseudonym goes to the LLM and to events
     return "stu_" + hashlib.sha256(student_id.encode()).hexdigest()[:10]
 
 
@@ -80,10 +81,10 @@ def ingest(r: IngestReq):
 async def generate(r: GenReq):
     s = next((x for x in _load() if x["id"] == r.student_id), None)
     if not s:
-        raise HTTPException(404, "Ученик не найден")
+        raise HTTPException(404, "Student not found")
     ref = pseudo(s["id"])
     profile = {k: s[k] for k in ("grade", "track", "diagnosis", "strengths", "difficulties", "goals")}
-    task = f"{KINDS[r.kind]}\nПрофиль ученика {ref}: {json.dumps(profile, ensure_ascii=False)}\n{r.extra}"
+    task = f"{KINDS[r.kind]}\nWrite the document in {r.language}.\nStudent profile {ref}: {json.dumps(profile, ensure_ascii=False)}\n{r.extra}"
     res = rag.answer(task, scopes={"global", ref},
                      retrieval_query=f"{r.kind} {profile['track']} {profile['difficulties']} {profile['goals']}")
     await publish("document.generated", {"student_ref": ref, "kind": r.kind, "grounded": res["grounded"]})

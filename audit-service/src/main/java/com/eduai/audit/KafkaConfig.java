@@ -17,12 +17,12 @@ public class KafkaConfig {
         return TopicBuilder.name(t).partitions(3).replicas(1).build();
     }
 
-    // DLT должен иметь столько же партиций, т.к. recoverer пишет в ту же партицию
+    // The DLT needs the same partition count: the recoverer publishes to the same partition number
     @Bean NewTopic auditDlt(@Value("${audit.topic}") String t) {
         return TopicBuilder.name(t + ".DLT").partitions(3).replicas(1).build();
     }
 
-    /** 3 повтора с паузой 1с, затем сообщение уходит в <topic>.DLT. Битые события не ретраим. */
+    /** 3 retries, 1s apart, then the record goes to <topic>.DLT. Malformed events are not retried. */
     @Bean DefaultErrorHandler errorHandler(KafkaTemplate<Object, Object> template) {
         var handler = new DefaultErrorHandler(new DeadLetterPublishingRecoverer(template), new FixedBackOff(1000L, 3));
         handler.addNotRetryableExceptions(IllegalArgumentException.class, JsonProcessingException.class);

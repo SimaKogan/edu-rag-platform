@@ -16,7 +16,7 @@ public class AuditService {
 
     public record Stats(long total, long ungrounded, double groundedRate) {}
 
-    /** @return true если событие сохранено, false если это дубликат (at-least-once доставка). */
+    /** @return true if the event was saved, false if it was a duplicate (at-least-once delivery). */
     @Transactional
     public boolean ingest(String json) throws Exception {
         JsonNode n = mapper.readTree(json);

@@ -6,13 +6,13 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Запись аудита генерации документа. Хранит только псевдоним ученика (без ПДн). */
+/** Audit record of a generated document. Stores only the student pseudonym (no PII). */
 @Entity
 @Table(name = "audit_event", uniqueConstraints = @UniqueConstraint(columnNames = "eventId"))
 @Getter @Setter @NoArgsConstructor
 public class AuditEvent {
     @Id @GeneratedValue private Long id;
-    @Column(nullable = false) private String eventId;   // ключ идемпотентности
+    @Column(nullable = false) private String eventId;   // idempotency key
     @Column(nullable = false) private String studentRef;
     private String kind;
     private boolean grounded;

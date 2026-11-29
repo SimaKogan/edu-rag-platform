@@ -20,7 +20,7 @@ public class AuditController {
                                   : repo.findByStudentRefOrderByReceivedAtDesc(studentRef, page);
     }
 
-    /** Метрика качества AI в проде: доля ответов, подкреплённых источниками. */
+    /** Production AI-quality metric: share of answers backed by sources. */
     @GetMapping("/stats")
     public AuditService.Stats stats() { return service.stats(); }
 }
