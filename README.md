@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/SimaKogan/edu-rag-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/SimaKogan/edu-rag-platform/actions/workflows/ci.yml)
 
+![EduRAG main page](docs/screenshots/ui.png)
+
+![Quality dashboard](docs/screenshots/dashboard.png)
+
 Production-style GenAI backend: **RAG on Vertex AI (Gemini + embeddings)**, FastAPI, groundedness
 guardrails, eval-style tests for non-deterministic behavior, and a Kafka-based audit pipeline
 with a Spring Boot consumer.
