@@ -1,5 +1,7 @@
 # EduRAG: AI assistant for teachers (mainstream & special education)
 
+[![CI](https://github.com/SimaKogan/edu-rag-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/SimaKogan/edu-rag-platform/actions/workflows/ci.yml)
+
 Production-style GenAI backend: **RAG on Vertex AI (Gemini + embeddings)**, FastAPI, groundedness
 guardrails, eval-style tests for non-deterministic behavior, and a Kafka-based audit pipeline
 with a Spring Boot consumer.
@@ -24,7 +26,7 @@ Client ─► FastAPI ─► RAG (chunk → embed → vector search) ─► Gemi
 ## Run everything
 ```bash
 cp .env.example .env
-docker compose up --build        # Kafka + ai-service (8000) + audit-service (8081)
+docker compose up --build        # waits for Kafka healthcheck; topics persist in a volume. Kafka + ai-service (8000) + audit-service (8081)
 ```
 ```bash
 curl -X POST localhost:8000/students -H 'content-type: application/json' \
@@ -38,9 +40,22 @@ curl localhost:8081/api/audit
 ```
 Interactive API docs: http://localhost:8000/docs
 
+## Web UI (Next.js 14, TypeScript)
+Open http://localhost:3000 after `docker compose up --build`:
+1. **Student** form with search and save.
+2. **Knowledge base**: paste text or upload PDF / DOCX / TXT / MD (`POST /ingest/file`, 10 MB limit).
+3. **Generate** an IEP, curriculum or progress report (English, Hebrew or Russian) with grounded/not-grounded badge and sources.
+4. **Quality dashboard**: live `groundedRate` and recent audit events from the Spring Boot service.
+
+The browser only talks to Next.js; `next.config.mjs` rewrites proxy `/api/ai/*` and `/api/audit*` to the backends, so no CORS configuration is needed.
+Local dev: `cd web && npm install && npm run dev` (backends on 8000 / 8081, override with `AI_URL` / `AUDIT_URL`).
+
+## Languages
+The UI is available in **English, Hebrew (RTL) and Russian** (switcher in the top corner, choice is remembered). Generated documents follow the UI language by default and can be switched independently.
+
 ## Tests
 ```bash
-cd ai-service && pip install -r requirements.txt && pytest   # offline, 5 tests
+cd ai-service && pip install -r requirements.txt && pytest   # offline, 6 tests
 cd audit-service && mvn test                                  # 3 unit tests
 ```
 
@@ -63,4 +78,4 @@ Checked manually with `docker compose up --build`:
 | Privacy | Events and audit rows contain only the pseudonym |
 
 ## Roadmap
-Next.js UI · Vertex AI Vector Search · PDF/DOCX ingestion · agent with tools
+Vertex AI Vector Search · PDF/DOCX ingestion · agent with tools

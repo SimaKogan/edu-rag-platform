@@ -46,3 +46,13 @@ def test_pipeline_and_no_pii_leak():
     res = client.post("/generate", json={"student_id": "123456782", "kind": "iep"}).json()
     assert res["grounded"] and res["sources"]
     assert all("123456782" not in p and "Levi" not in p and "Dana" not in p for p in spy.prompts)
+
+
+def test_file_upload_docx_and_rejects_unknown_type():
+    import io
+    from docx import Document
+    doc = Document(); doc.add_paragraph("Math accommodations: calculator allowed, extra time on tests.")
+    buf = io.BytesIO(); doc.save(buf)
+    ok = client.post("/ingest/file", files={"file": ("math.docx", buf.getvalue())})
+    assert ok.status_code == 200 and ok.json()["chunks"] >= 1
+    assert client.post("/ingest/file", files={"file": ("virus.exe", b"x")}).status_code == 415

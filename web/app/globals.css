@@ -1,0 +1,28 @@
+:root { --bg:#f5f6f8; --card:#fff; --text:#1c1f26; --muted:#6b7280; --line:#e3e6eb; --accent:#4f46e5; --ok:#15803d; --warn:#b91c1c; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#0f1115; --card:#181b22; --text:#e8eaf0; --muted:#9aa3b2; --line:#2a2f3a; --accent:#818cf8; --ok:#4ade80; --warn:#f87171; }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+h1 { margin:0 0 4px; } h2 { margin:0 0 12px; font-size:18px; }
+.sub { color:var(--muted); margin:0 0 20px; }
+.grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+.row { display:grid; gap:8px; grid-template-columns:1fr 1fr; }
+label { display:block; font-size:12px; color:var(--muted); margin-top:8px; }
+input, select, textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+textarea { min-height:60px; resize:vertical; }
+button { margin-top:12px; padding:8px 16px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+.msg { color:var(--muted); font-size:13px; margin-top:8px; min-height:18px; }
+.match { padding:6px 8px; border-bottom:1px solid var(--line); cursor:pointer; font-size:13px; }
+.match:hover { background:var(--bg); }
+.answer { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; margin-top:12px; }
+.badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid currentColor; }
+.ok { color:var(--ok); } .warn { color:var(--warn); }
+.stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:12px; }
+.stat { border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+.stat b { display:block; font-size:24px; } .stat span { font-size:12px; color:var(--muted); }
+table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:start; padding:6px 4px; border-bottom:1px solid var(--line); }
+.top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; } .top select { width:auto; }

@@ -6,3 +6,5 @@ ai-service/data/
 node_modules/
 audit-service/target/
 audit-service/data/
+web/node_modules/
+web/.next/

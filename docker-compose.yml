@@ -15,6 +15,15 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data      # topics and offsets survive restarts
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 12
+      start_period: 20s
 
   ai-service:
     build: ./ai-service
@@ -23,7 +32,8 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
     ports: ["8000:8000"]
     volumes: ["./ai-service/data:/app/data"]
-    depends_on: [kafka]
+    depends_on:
+      kafka: { condition: service_healthy }
 
   audit-service:
     build: ./audit-service
@@ -32,4 +42,13 @@ services:
       SPRING_DATASOURCE_URL: jdbc:h2:file:/data/audit
     ports: ["8081:8080"]
     volumes: ["./audit-service/data:/data"]
-    depends_on: [kafka]
+    depends_on:
+      kafka: { condition: service_healthy }
+
+  web:
+    build: ./web
+    ports: ["3000:3000"]
+    depends_on: [ai-service, audit-service]
+
+volumes:
+  kafka-data:

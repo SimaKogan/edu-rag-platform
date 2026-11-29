@@ -1,9 +1,10 @@
 import hashlib, json, os
 from typing import Literal, Optional
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 from . import config
 from .events import publish
+from .extract import extract_text
 from .llm import get_llm
 from .rag import RAG
 from .vectorstore import VectorStore
@@ -75,6 +76,21 @@ def search(q: str = ""):
 def ingest(r: IngestReq):
     scope = pseudo(r.student_id) if r.student_id else "global"
     return {"chunks": rag.ingest(r.source, r.text, scope)}
+
+
+@app.post("/ingest/file")
+async def ingest_file(file: UploadFile = File(...), student_id: Optional[str] = Form(None)):
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(413, "File too large (max 10 MB)")
+    try:
+        text = extract_text(file.filename or "", data)
+    except ValueError as e:
+        raise HTTPException(415, str(e))
+    if not text.strip():
+        raise HTTPException(422, "No extractable text (scanned PDF?)")
+    scope = pseudo(student_id) if student_id else "global"
+    return {"chunks": rag.ingest(file.filename, text, scope)}
 
 
 @app.post("/generate")
