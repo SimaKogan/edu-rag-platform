@@ -1,0 +1,9 @@
+__pycache__/
+.venv/
+.env
+ai-service/data/
+.pytest_cache/
+node_modules/
+audit-service/target/
+audit-service/data/
+.DS_Store
